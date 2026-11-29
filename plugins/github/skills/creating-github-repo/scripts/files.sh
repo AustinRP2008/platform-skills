@@ -64,3 +64,15 @@ put SECURITY.md "$tmp/SECURITY.md" || true
 
 printf '# %s\n\n%s\n' "$(basename "$(cd "$dir" && pwd)")" "$description" > "$tmp/README.md"
 put README.md "$tmp/README.md" || true
+
+# Turn the secret-scan hook on in this clone (only when the checkout has no hooksPath of its own).
+if git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
+  rc=0; current=$(git -C "$dir" config --get core.hooksPath) || rc=$?
+  if (( rc > 1 )); then echo "cannot read core.hooksPath in $dir (rc=$rc); secret-scan hook NOT enabled" >&2; exit 70; fi
+  if [[ -z $current ]]; then
+    git -C "$dir" config core.hooksPath .githooks
+    echo "config core.hooksPath=.githooks (pre-commit secret scan on)"
+  elif [[ $current != .githooks ]]; then
+    echo "keep   core.hooksPath=$current: add .githooks/pre-commit to it yourself" >&2
+  fi
+fi
