@@ -27,7 +27,7 @@ def check($c; cond; $why): if cond then pass($c) else deny($c; $why) end;
       | check("only code owners can merge"; ($extra | length) == 0;
               "write access for non-code-owners: \($extra | join(", ")) (personal-repo collaborators always get write; use forks)")
       end ),
-    ( ["SECURITY.md", ".github/CODEOWNERS", ".github/dependabot.yml", ".github/workflows/security.yml"][] as $f
+    ( ["SECURITY.md", ".github/CODEOWNERS", ".github/dependabot.yml", ".github/workflows/security.yml", ".githooks/pre-commit"][] as $f
       | check("file \($f)"; $s.files[$f] == true; "\($f) is missing") ),
     ( if $s.repo.visibility == "public" then
         check("secret scanning"; $s.repo.security_and_analysis.secret_scanning.status == "enabled"; "secret scanning is off"),

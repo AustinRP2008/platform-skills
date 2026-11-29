@@ -58,7 +58,7 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 gh repo create "$repo" "--$visibility" --description "$description" --disable-wiki >/dev/null
 echo "done   created $repo"
 git -C "$work" init -q -b main
-"$here/files.sh" "$work" --visibility "$visibility" --owner "$owner" --description "$description" | sed 's/^/       /'
+"$here/files.sh" "$work" --visibility "$visibility" --owner "$owner" --description "$description" --name "$name" | sed 's/^/       /'
 git -C "$work" add -A
 git -C "$work" -c user.name="$owner" -c user.email="$uid+$owner@users.noreply.github.com" \
   commit -q -m "chore: repository baseline (security workflow, dependabot, policy files)"
