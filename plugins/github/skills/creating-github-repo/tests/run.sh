@@ -76,6 +76,8 @@ if git -C "$g" log --format=%s | grep -qx leak; then bad "hook: leaked commit wa
 nobin=$tmp/nobin; mkdir -p "$nobin"; ln -s "$(command -v git)" "$nobin/git"; ln -s "$(command -v bash)" "$nobin/bash"
 for t in env dirname grep head cat; do ln -s "$(command -v $t)" "$nobin/$t"; done
 expect_deny "hook: no scanner available refuses" "cannot scan for secrets" env PATH="$nobin" git -C "$g" commit -qm leak
+mkdir -p "$tmp/tmp.XyZ"; "$s/files.sh" "$tmp/tmp.XyZ" --visibility private --owner example --name realname >/dev/null
+if [[ $(head -1 "$tmp/tmp.XyZ/README.md") == "# realname" ]]; then ok "files: README titled with --name, not the directory"; else bad "files: README title is $(head -1 "$tmp/tmp.XyZ/README.md")"; fi
 if [[ -e $tmp/private/LICENSE ]]; then bad "files: private repo got a LICENSE"; else ok "files: private repo has no LICENSE"; fi
 echo "keep me" > "$tmp/public/README.md"
 "$s/files.sh" "$tmp/public" --visibility public --owner example >/dev/null
