@@ -13,7 +13,7 @@ Only free-tier features are used; `references/free-tier-matrix.md` says what eac
 ## 1. Interview
 | Field | Allowed | Default / rule |
 |---|---|---|
-| `name` | lowercase letters, digits, `-`, `.`; 1-100 chars | ask |
+| `name` | lowercase letters, digits, `-`, `.`; 1-100 chars; a leading `.` only before a letter (`.github`, `.github-private`); never `.`, `..` or a name ending in `.git` | ask |
 | `visibility` | `public`, `private` | ask, and explain the trade-off below before they choose |
 | `description` | one line | ask |
 | `approvals` | `1`-`6` | `1`; every PR needs a code owner's approval (see Who can merge) |
@@ -45,12 +45,18 @@ CODEOWNERS or security workflow, allows merge commits and mutable action tags, a
 security updates off. If one already exists, take it through Existing repos before any other work.
 
 ## Existing repos
-1. Open a PR with the baseline files: `scripts/files.sh <checkout> --visibility <v> --owner <login>`
-   (existing files are kept). Wait for its `gitleaks` and `osv-scanner` checks to go green.
+1. Open a PR with the baseline files: `scripts/files.sh <checkout> --visibility <v> --owner <login> [--codeowners "<handles>"]`
+   (existing files are kept). `--codeowners` takes space-separated users or `@org/team`; without it the owner
+   is the code owner, which is only valid for a user account. An organization handle is not a valid code
+   owner (CODEOWNERS would silently request no review), so for an organization-owned repo always pass
+   `--codeowners`. Emails are refused. Wait for its `gitleaks` and `osv-scanner` checks to go green.
 2. `scripts/harden.sh <owner>/<repo> [--approvals N] [--require-check NAME ...]` then `--apply`.
    Add the repo's own CI job names with `--require-check`. This turns on the dependency graph, so
    re-run the PR's `dependency-review` job (it returns 403 Forbidden until then), then merge the PR.
-3. `scripts/audit.sh <owner>/<repo>`: read-only, exit 1 on any DENY. Safe to run any time (drift check).
+3. `scripts/audit.sh <owner>/<repo>`: read-only, exit 1 on any DENY, exit 3 when a control could not be read
+   (UNKNOWN is not a pass). Safe to run any time (drift check). The license is read from the license
+   endpoint (`repos/OWNER/REPO/license`: 404 means none, any other failure means UNKNOWN), never from the
+   repo listing, whose `licenseInfo` reads empty even when a license exists.
 
 ## Who can merge
 Only code owners (the handles in `.github/CODEOWNERS`):

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Read-only audit of a repo against the baseline. Exit 1 on any DENY.
+# Read-only audit of a repo against the baseline. Exit 1 on any DENY, 3 when a control could not be read
+# (UNKNOWN: for example the license endpoint failed with something other than 404), 0 clean.
 # Usage: audit.sh <owner>/<repo> [--dump-state FILE]   |   audit.sh --state FILE
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -17,6 +18,14 @@ done
 # get PATH: JSON body, or null when the API refuses (404, 403 on Free private repos).
 get() { local out; out=$(gh api "$1" 2>/dev/null) && [[ -n $out ]] && printf '%s' "$out" || printf 'null'; }
 exists() { gh api --silent "$1" >/dev/null 2>&1 && echo true || echo false; }
+# license_status PATH: the license endpoint is the reliable reading (the repo listing licenseInfo reads empty
+# even when a license exists). 200 -> present, 404 -> absent, any other failure -> unknown (never absent).
+license_status() {
+  local out
+  if out=$(gh api "$1" 2>&1); then echo present
+  elif [[ $out == *"HTTP 404"* ]]; then echo absent
+  else echo unknown; fi
+}
 
 if [[ -z $state ]]; then
   r=repos/$repo
@@ -64,6 +73,9 @@ if [[ -z $state ]]; then
       code_scanning_default_setup: ($cs.state // null),
       workflow_permissions: $wf, actions_permissions: $ap,
       rulesets: $rulesets, files: $files }' > "$state"
+  lic=$(license_status "$r/license")
+  with_license=$(jq --arg lic "$lic" '. + {license_status: $lic}' "$state")
+  printf '%s\n' "$with_license" > "$state"
   [[ -n $dump ]] && cp "$state" "$dump"
 fi
 
@@ -71,5 +83,7 @@ jq -r '"audit \(.repo.full_name) (\(.repo.visibility))"' "$state"
 rows=$(jq -c -f "$here/assets/policy.jq" "$state")
 jq -r '.[] | if .why == "" then "\(.v)  \(.c)" else "\(.v)  \(.c): \(.why)" end' <<<"$rows"
 denies=$(jq '[.[] | select(.v == "DENY")] | length' <<<"$rows")
+unknowns=$(jq '[.[] | select(.v == "UNKNOWN")] | length' <<<"$rows")
 if [[ $denies -gt 0 ]]; then echo "FAIL: $denies control(s) denied"; exit 1; fi
+if [[ $unknowns -gt 0 ]]; then echo "UNKNOWN: $unknowns control(s) could not be read (not a pass)"; exit 3; fi
 echo "PASS"

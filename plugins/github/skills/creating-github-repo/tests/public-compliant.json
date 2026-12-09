@@ -126,6 +126,7 @@
       ]
     }
   ],
+  "license_status": "present",
   "files": {
     "SECURITY.md": true,
     "LICENSE": true,
