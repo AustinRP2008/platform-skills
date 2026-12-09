@@ -78,6 +78,22 @@ for t in env dirname grep head cat; do ln -s "$(command -v $t)" "$nobin/$t"; don
 expect_deny "hook: no scanner available refuses" "cannot scan for secrets" env PATH="$nobin" git -C "$g" commit -qm leak
 mkdir -p "$tmp/tmp.XyZ"; "$s/files.sh" "$tmp/tmp.XyZ" --visibility private --owner example --name realname >/dev/null
 if [[ $(head -1 "$tmp/tmp.XyZ/README.md") == "# realname" ]]; then ok "files: README titled with --name, not the directory"; else bad "files: README title is $(head -1 "$tmp/tmp.XyZ/README.md")"; fi
+for v in public private; do
+  for f in SECURITY.md .github/CODEOWNERS .github/workflows/security.yml; do
+    if [[ -s $tmp/$v/$f ]]; then ok "files: $v baseline has $f"; else bad "files: $v baseline is missing $f"; fi
+  done
+done
+# harden.sh dry run against a fake gh that only answers the visibility read: every setting the
+# audit denies on must be in the plan for both visibilities.
+mkdir -p "$tmp/bin"
+printf '#!/usr/bin/env bash\necho "$FAKE_VISIBILITY"\n' > "$tmp/bin/gh"
+chmod +x "$tmp/bin/gh"
+for v in public private; do
+  PATH="$tmp/bin:$PATH" FAKE_VISIBILITY=$v "$s/harden.sh" example/repo > "$tmp/harden-$v" 2>&1 || true
+  for want in '"allow_merge_commit":false' '"delete_branch_on_merge":true' 'automated-security-fixes' 'vulnerability-alerts' '"sha_pinning_required":true' '"default_workflow_permissions":"read"'; do
+    if command grep -qF -- "$want" "$tmp/harden-$v"; then ok "harden: $v plan sets $want"; else bad "harden: $v plan lacks $want"; fi
+  done
+done
 if [[ -e $tmp/private/LICENSE ]]; then bad "files: private repo got a LICENSE"; else ok "files: private repo has no LICENSE"; fi
 echo "keep me" > "$tmp/public/README.md"
 "$s/files.sh" "$tmp/public" --visibility public --owner example >/dev/null

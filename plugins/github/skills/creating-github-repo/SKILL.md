@@ -41,6 +41,11 @@ Same command plus `--apply`. It creates the repo, pushes the baseline commit (RE
 public, SECURITY.md, CODEOWNERS, dependabot.yml, security workflow), then runs `harden.sh --apply` and
 `audit.sh`. Report the audit output verbatim; a `DENY` line means the repo is not done.
 
+`create.sh` is the only way a repo is created. Never run `gh repo create`, the API or the web UI
+directly, not even for a scratch or private repo: a repo made that way has no SECURITY.md,
+CODEOWNERS or security workflow, allows merge commits and mutable action tags, and has Dependabot
+security updates off. If one already exists, take it through Existing repos before any other work.
+
 ## Existing repos
 1. Open a PR with the baseline files: `scripts/files.sh <checkout> --visibility <v> --owner <login>`
    (existing files are kept). Wait for its `gitleaks` and `osv-scanner` checks to go green.
@@ -70,6 +75,7 @@ Only code owners (the handles in `.github/CODEOWNERS`):
   the audit denies any collaborator who is not a code owner. Contributors work from forks.
 
 ## Rules
+- Never create a repo outside `create.sh`, and never call a repo done while `audit.sh` prints a `DENY`.
 - Never weaken a control to make something merge; fix the change, or record an exception in the PR.
 - Never widen the bypass beyond `admin` + `pull_request` mode, and never add a non-code-owner collaborator.
 - Never paste a token or secret into a file, flag or issue; gitleaks runs on full history.

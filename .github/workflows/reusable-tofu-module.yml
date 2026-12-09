@@ -2,7 +2,7 @@
 # Caller:
 #   jobs:
 #     validate:
-#       uses: AustinRP2008/platform-skills/.github/workflows/reusable-tofu-module.yml@<sha>
+#       uses: hairglasses-oss/platform-skills/.github/workflows/reusable-tofu-module.yml@<sha>
 #       with: {path: <dir>}
 name: reusable-tofu-module
 on:
@@ -26,7 +26,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: AustinRP2008/platform-skills
+          repository: hairglasses-oss/platform-skills
           ref: ${{ inputs.platform-ref }}
           path: .platform
           persist-credentials: false
