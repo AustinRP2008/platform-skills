@@ -1,6 +1,6 @@
 ---
 name: creating-github-repo
-description: Create a GitHub repository that is secure from its first commit - branch ruleset, secret scanning and push protection, CodeQL, Dependabot, private vulnerability reporting, read-only Actions token, SHA-pinned actions, and free gitleaks/osv-scanner checks - using only GitHub Free features, and audit or harden existing repos against the same baseline. Use when someone asks for a new GitHub repo, wants branch protection or security scanning set up, asks whether a repo is compliant, or asks what changes between a public and a private repo on the free plan.
+description: Create a GitHub repository that is secure from its first commit - branch ruleset, secret scanning and push protection, CodeQL, Dependabot, private vulnerability reporting, read-only Actions token, SHA-pinned actions, a local pre-commit gitleaks hook, and free gitleaks/osv-scanner checks - using only GitHub Free features, and audit or harden existing repos against the same baseline. Use when someone asks for a new GitHub repo, wants branch protection or security scanning set up, asks whether a repo is compliant, or asks what changes between a public and a private repo on the free plan.
 license: MIT
 ---
 
@@ -26,6 +26,8 @@ Only free-tier features are used; `references/free-tier-matrix.md` says what eac
   gitleaks and osv-scanner in Actions, which report on every PR but cannot block a merge, and
   those minutes come out of the account's monthly included Actions compute.
 - Nothing identifying goes into a public repo: commits use the account's noreply address.
+- Both get the local pre-commit secret scan below; on a private repo it is the only control that
+  stops a secret before it leaves the machine.
 
 ## 2. Plan (dry run)
 ```bash
@@ -58,6 +60,18 @@ security updates off. If one already exists, take it through Existing repos befo
    endpoint (`repos/OWNER/REPO/license`: 404 means none, any other failure means UNKNOWN), never from the
    repo listing, whose `licenseInfo` reads empty even when a license exists.
 
+## Pre-commit secret scan (every repo, every clone)
+`.githooks/pre-commit` runs gitleaks on the staged changes (a local `gitleaks`, else the same pinned
+image as `security.yml` through docker) and refuses the commit on a finding **and** when the scan
+cannot run. Git does not carry hooks across clones, so each clone needs it switched on once:
+```bash
+git config core.hooksPath .githooks
+```
+`files.sh` does this for the checkout it writes into. After `create.sh --apply`, clone the repo and
+run the line above (or `files.sh <clone> ...`, which keeps existing files). Before the first push of
+existing code, scan its whole history: `docker run --rm -v "$PWD:/repo:ro" <image from security.yml> git --redact /repo`.
+`audit.sh` denies a repo without `.githooks/pre-commit`; it cannot see whether a clone enabled it.
+
 ## Who can merge
 Only code owners (the handles in `.github/CODEOWNERS`):
 - The ruleset requires a code owner's approval on every PR, re-requested after any new push.
@@ -71,4 +85,6 @@ Only code owners (the handles in `.github/CODEOWNERS`):
 - Never weaken a control to make something merge; fix the change, or record an exception in the PR.
 - Never widen the bypass beyond `admin` + `pull_request` mode, and never add a non-code-owner collaborator.
 - Never paste a token or secret into a file, flag or issue; gitleaks runs on full history.
+- Never commit with `--no-verify` to get past the secret scan; a false positive goes in `.gitleaksignore`
+  by fingerprint, recorded in the PR.
 - Do not delete repos; the token used here should not have `delete_repo`.

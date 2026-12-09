@@ -46,7 +46,7 @@ if [[ -z $state ]]; then
   ids=$(get "$r/rulesets" | jq -r 'if type == "array" then .[].id else empty end')
   for id in $ids; do rulesets=$(jq -c --argjson x "$(get "$r/rulesets/$id")" '. + [$x]' <<<"$rulesets"); done
   files='{}'
-  for f in SECURITY.md LICENSE .github/CODEOWNERS .github/dependabot.yml .github/workflows/security.yml .github/workflows/scorecard.yml; do
+  for f in SECURITY.md LICENSE .githooks/pre-commit .github/CODEOWNERS .github/dependabot.yml .github/workflows/security.yml .github/workflows/scorecard.yml; do
     files=$(jq -c --arg f "$f" --argjson e "$(exists "$r/contents/$f")" '. + {($f): $e}' <<<"$files")
   done
   # Code owners: user handles in CODEOWNERS (teams cannot exist on a personal account). Missing file -> [].

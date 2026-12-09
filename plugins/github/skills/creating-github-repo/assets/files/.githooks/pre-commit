@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Scan staged changes for secrets before every commit. Part of the creating-github-repo baseline.
+# Enabled per clone with: git config core.hooksPath .githooks   (files.sh does this for you)
+# Refuses the commit when a secret is found AND when the scan cannot run: an unscanned commit is not a clean one.
+set -uo pipefail
+# Same image digest as .github/workflows/security.yml; bump both together (tests/run.sh checks they match).
+image=ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+root=$(git rev-parse --show-toplevel) || { echo "pre-commit: not in a git checkout; commit refused" >&2; exit 2; }
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner "$root"
+  rc=$?
+elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  # gitleaks shells out to git inside the container; the bind mount's owner differs, so trust it there.
+  docker run --rm -v "$root:/repo:ro" -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory \
+    -e GIT_CONFIG_VALUE_0='*' "$image" git --pre-commit --staged --redact --no-banner /repo
+  rc=$?
+else
+  echo "pre-commit: cannot scan for secrets (install gitleaks or start docker); commit refused" >&2
+  exit 2
+fi
+case $rc in
+  0) exit 0 ;;
+  1) echo "pre-commit: gitleaks found a secret in the staged changes (redacted above); commit refused" >&2; exit 1 ;;
+  *) echo "pre-commit: secret scan failed to run (rc=$rc); commit refused" >&2; exit 2 ;;
+esac

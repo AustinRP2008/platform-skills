@@ -27,7 +27,8 @@
     ".github/CODEOWNERS": true,
     ".github/dependabot.yml": true,
     ".github/workflows/security.yml": true,
-    ".github/workflows/scorecard.yml": false
+    ".github/workflows/scorecard.yml": false,
+    ".githooks/pre-commit": true
   },
   "codeowners": [
     "example-owner"
