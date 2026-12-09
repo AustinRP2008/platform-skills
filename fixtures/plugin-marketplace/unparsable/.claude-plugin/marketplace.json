@@ -1,0 +1,7 @@
+{
+  "name": "fixture-unparsable",
+  "owner": {"name": "fixture"},
+  "plugins": [
+    {"name": "demo", "source": "./plugins/demo", "description": "Its manifest is not JSON."}
+  ]
+}

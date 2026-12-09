@@ -1,0 +1,8 @@
+{
+  "name": "fixture-good",
+  "owner": {"name": "fixture"},
+  "metadata": {"description": "A marketplace that passes every check."},
+  "plugins": [
+    {"name": "demo", "source": "./plugins/demo", "description": "A well-formed plugin."}
+  ]
+}

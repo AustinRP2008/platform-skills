@@ -42,6 +42,9 @@ Other agents that read the Agent Skills format can use the `plugins/*/skills/*` 
 ```bash
 mise install                 # pinned tools: opentofu, tflint, kubeconform, kustomize, promtool, packer, ...
 scripts/lint-skills.sh       # SKILL.md spec: name, description with "Use when", size, executable scripts
+scripts/validate-plugins.sh  # marketplace structure, offline: entries -> plugin dirs, manifest names, no version in the
+                             # marketplace entry, skill name = directory; also `claude plugin validate --strict` if the CLI
+                             # is installed (exit 0 clean, 1 findings, 3 unparsable manifest)
 scripts/test-skills.sh       # every skill end to end, each with red controls that must fail for the right reason
 ```
 The cluster-request skill plans against [tofu-modules](https://github.com/AustinRP2008/tofu-modules);

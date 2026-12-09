@@ -137,6 +137,18 @@ expect_deny "ansible: plaintext password is denied" "holds a plaintext secret" "
 cp -r "$tmp/ans" "$tmp/ans-lint"; sed -i 's/ansible.builtin.file:/file:/' "$tmp/ans-lint/roles/base_tools/tasks/main.yml"
 expect_deny "ansible: non-FQCN module fails ansible-lint" "fqcn" "$ans/validate.sh" "$tmp/ans-lint" --offline
 
+expect_pass "plugins: this repo passes validate-plugins.sh" scripts/validate-plugins.sh
+expect_pass "plugins: good fixture passes" scripts/validate-plugins.sh fixtures/plugin-marketplace/good
+# Exit codes are part of the contract: 1 for findings, 3 for a manifest that cannot be parsed.
+rc=0; scripts/validate-plugins.sh fixtures/plugin-marketplace/bad >"$tmp/log" 2>&1 || rc=$?
+if [[ $rc -eq 1 ]]; then ok "plugins: bad fixture exits 1"; else bad "plugins: bad fixture exited $rc"; fi
+for want in "source ./plugins/ghost is not a directory" "plugin.json name is 'something-else'" \
+  "carries a version" "must equal its directory 'mismatch'" "has no description" "skills/nofile: no SKILL.md"; do
+  if command grep -qF -- "$want" "$tmp/log"; then ok "plugins: bad fixture reports: $want"; else bad "plugins: bad fixture does not report: $want"; fi
+done
+rc=0; scripts/validate-plugins.sh fixtures/plugin-marketplace/unparsable >"$tmp/log" 2>&1 || rc=$?
+if [[ $rc -eq 3 ]]; then ok "plugins: unparsable manifest exits 3"; else bad "plugins: unparsable fixture exited $rc"; fi
+
 for t in "$root"/plugins/*/skills/*/tests/run.sh; do
   [[ -x $t ]] && expect_pass "$(basename "$(dirname "$(dirname "$t")")"): own test suite" "$t"
 done
