@@ -54,6 +54,30 @@ for v in public private; do
   expect_pass "files: $v workflows pinned + actionlint" \
     "$root/plugins/delivery/skills/onboarding-repo-ci/scripts/validate.sh" "$tmp/$v"
 done
+
+# Pre-commit secret-scan hook.
+hook=$here/../assets/files/.githooks/pre-commit
+wf=$here/../assets/files/.github/workflows/security.yml
+hd=$(grep -o 'gitleaks/gitleaks@sha256:[0-9a-f]*' "$hook" | head -1)
+wd=$(grep -o 'gitleaks/gitleaks@sha256:[0-9a-f]*' "$wf" | head -1)
+if [[ -n $hd && $hd == "$wd" ]]; then ok "hook: gitleaks digest matches security.yml"; else bad "hook: gitleaks digest differs from security.yml ($hd vs $wd)"; fi
+if [[ -x $hook ]]; then ok "hook: executable"; else bad "hook: not executable"; fi
+g=$tmp/hookrepo; git init -q "$g"
+git -C "$g" config user.name t; git -C "$g" config user.email t@example.invalid
+"$s/files.sh" "$g" --visibility private --owner example >/dev/null
+if [[ $(git -C "$g" config core.hooksPath) == .githooks && -x $g/.githooks/pre-commit ]]; then ok "files: hook installed and core.hooksPath set"; else bad "files: hook not enabled"; fi
+git -C "$g" add -A
+expect_pass "hook: clean baseline commit allowed" git -C "$g" commit -qm baseline
+# A GitHub-token-shaped string built at run time, so no literal secret sits in this repo.
+fake="ghp_$(python3 -c 'import secrets, string; print("".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(36)))')"
+printf 'token = "%s"\n' "$fake" > "$g/leak.txt"; git -C "$g" add leak.txt
+expect_deny "hook: staged secret refused" "gitleaks found a secret" git -C "$g" commit -qm leak
+if git -C "$g" log --format=%s | grep -qx leak; then bad "hook: leaked commit was created"; else ok "hook: leaked commit not created"; fi
+nobin=$tmp/nobin; mkdir -p "$nobin"; ln -s "$(command -v git)" "$nobin/git"; ln -s "$(command -v bash)" "$nobin/bash"
+for t in env dirname grep head cat; do ln -s "$(command -v $t)" "$nobin/$t"; done
+expect_deny "hook: no scanner available refuses" "cannot scan for secrets" env PATH="$nobin" git -C "$g" commit -qm leak
+mkdir -p "$tmp/tmp.XyZ"; "$s/files.sh" "$tmp/tmp.XyZ" --visibility private --owner example --name realname >/dev/null
+if [[ $(head -1 "$tmp/tmp.XyZ/README.md") == "# realname" ]]; then ok "files: README titled with --name, not the directory"; else bad "files: README title is $(head -1 "$tmp/tmp.XyZ/README.md")"; fi
 for v in public private; do
   for f in SECURITY.md .github/CODEOWNERS .github/workflows/security.yml; do
     if [[ -s $tmp/$v/$f ]]; then ok "files: $v baseline has $f"; else bad "files: $v baseline is missing $f"; fi

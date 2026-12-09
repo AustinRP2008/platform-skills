@@ -33,4 +33,7 @@ Get the SHA from the platform's latest release, never from a branch name:
 ${CLAUDE_SKILL_DIR}/scripts/validate.sh <repo-dir>
 ```
 Runs actionlint and the pinning policy (no `@main`, `@v1` or other mutable refs; top-level permissions
-present). Then open a PR titled `ci: onboard to platform CI` with the detected targets in the body.
+present). If the repo has no `.githooks/pre-commit`, add the secret-scan hook first with the
+creating-github-repo skill's `scripts/files.sh <repo-dir> --visibility <v> --owner <login>` (it keeps
+existing files and switches the hook on in that clone). Then open a PR titled `ci: onboard to platform CI`
+with the detected targets in the body.
