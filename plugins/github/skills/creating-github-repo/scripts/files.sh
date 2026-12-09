@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Write the baseline files into a checkout. Existing files are kept, never overwritten.
-# Usage: files.sh <dir> --visibility public|private --owner <login> [--description <text>] [--name <repo>]
+# Usage: files.sh <dir> --visibility public|private --owner <login> [--description <text>] [--name <repo>] [--codeowners "<handles>"]
+# --codeowners: space-separated users or @org/team for CODEOWNERS. Default: the owner, which is only valid
+# for a user account (an organization handle cannot be a code owner; create.sh enforces this).
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
-dir=${1:?usage: files.sh <dir> --visibility public|private --owner <login> [--description <text>]}
+dir=${1:?usage: files.sh <dir> --visibility public|private --owner <login> [--description <text>] [--name <repo>] [--codeowners "<handles>"]}
 shift
-description="" name=""
+description="" name="" codeowners=""
 while [[ $# -gt 0 ]]; do
   case $1 in
     --visibility) visibility=$2;; --owner) owner=$2;; --description) description=$2;; --name) name=$2;;
+    --codeowners) codeowners=$2;;
     *) echo "unknown arg $1" >&2; exit 64;;
   esac
   shift 2
@@ -16,6 +19,22 @@ done
 : "${visibility:?--visibility required}" "${owner:?--owner required}"
 [[ $visibility == public || $visibility == private ]] || { echo "visibility must be public or private" >&2; exit 64; }
 [[ -d $dir ]] || { echo "no such directory: $dir" >&2; exit 66; }
+
+# normalize_codeowners "<handles>": one line of "@user" / "@org/team", or a reason on stderr and return 1.
+# Emails are refused on purpose: an address must never reach a tracked file. Same rule as create.sh.
+normalize_codeowners() {
+  local user_re='^@[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$' out=() h words=()
+  local team_re='^@[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$'
+  read -r -a words <<<"$1"
+  for h in ${words[@]+"${words[@]}"}; do
+    [[ $h == @* ]] || h=@$h
+    if [[ $h =~ $user_re || $h =~ $team_re ]]; then out+=("$h")
+    else echo "invalid code owner '$h': use a user login or @org/team (no emails)" >&2; return 1
+    fi
+  done
+  [[ ${#out[@]} -gt 0 ]] || { echo "code owners list is empty" >&2; return 1; }
+  echo "${out[*]}"
+}
 
 # put PATH CONTENT-FILE: copy unless PATH already exists. Prints what it did.
 put() {
@@ -37,7 +56,9 @@ trap 'rm -rf "$tmp"' EXIT
   fi
 done
 
-printf '* @%s\n' "$owner" > "$tmp/CODEOWNERS"
+[[ -n $codeowners ]] || codeowners=@$owner
+codeowners=$(normalize_codeowners "$codeowners") || exit 64
+printf '* %s\n' "$codeowners" > "$tmp/CODEOWNERS"
 put .github/CODEOWNERS "$tmp/CODEOWNERS" || true
 
 if [[ $visibility == public ]]; then

@@ -14,7 +14,14 @@ while [[ $# -gt 0 ]]; do
   shift 2
 done
 : "${name:?--name required}" "${visibility:?--visibility required}" "${description:?--description required}"
-[[ $name =~ ^[a-z0-9][a-z0-9.-]{0,99}$ ]] || { echo "name must be lowercase letters, digits, '-' or '.', 1-100 chars" >&2; exit 64; }
+# Name rule: lowercase letters, digits, '-' and '.', 1-100 chars, starting with a letter or digit. A leading '.'
+# is allowed only before a letter, which admits .github and .github-private; '.', '..' and names ending in .git
+# are refused (GitHub reserves them).
+plain_re='^[a-z0-9][a-z0-9.-]{0,99}$' dot_re='^[.][a-z][a-z0-9.-]{0,98}$'
+if ! { [[ $name =~ $plain_re || $name =~ $dot_re ]] && [[ $name != *.git ]]; }; then
+  echo "name must be lowercase letters, digits, '-' or '.', 1-100 chars; a leading '.' only before a letter (.github, .github-private); a name ending in .git is reserved" >&2
+  exit 64
+fi
 [[ $visibility == public || $visibility == private ]] || { echo "visibility must be public or private" >&2; exit 64; }
 [[ $approvals =~ ^[1-6]$ ]] || { echo "approvals must be 1-6 (code-owner review needs at least one)" >&2; exit 64; }
 [[ -n $owner ]] || owner=$(gh api user -q .login)

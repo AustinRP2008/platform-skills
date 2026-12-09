@@ -5,6 +5,7 @@ Public portfolio repo. The README says what it is; this file holds only what the
 ## Check
 
 - `scripts/lint-skills.sh`
+- `scripts/validate-plugins.sh` (offline marketplace and manifest check; fixtures in `fixtures/plugin-marketplace/`)
 - `scripts/test-skills.sh`
 - `shellcheck scripts/*.sh plugins/*/skills/*/scripts/*.sh` and `actionlint`
 - `mise install` gives the toolchain CI uses. Everything runs on a laptop; nothing touches a cloud account.

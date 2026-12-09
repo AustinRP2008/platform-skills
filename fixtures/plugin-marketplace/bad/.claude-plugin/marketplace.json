@@ -1,0 +1,10 @@
+{
+  "name": "fixture-bad",
+  "owner": {"name": "fixture"},
+  "plugins": [
+    {"name": "ghost", "source": "./plugins/ghost", "description": "Points at a directory that does not exist."},
+    {"name": "renamed", "source": "./plugins/renamed", "description": "Manifest name differs from this entry."},
+    {"name": "versioned", "source": "./plugins/versioned", "version": "1.0.0", "description": "Entry carries a version."},
+    {"name": "skills", "source": "./plugins/skills", "description": "Three broken skills."}
+  ]
+}

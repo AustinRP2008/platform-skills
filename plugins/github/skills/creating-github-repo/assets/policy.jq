@@ -2,6 +2,7 @@
 def pass($c): {v: "PASS", c: $c, why: ""};
 def deny($c; $why): {v: "DENY", c: $c, why: $why};
 def na($c; $why): {v: "N/A", c: $c, why: $why};
+def unknown($c; $why): {v: "UNKNOWN", c: $c, why: $why};
 def check($c; cond; $why): if cond then pass($c) else deny($c; $why) end;
 
 . as $s
@@ -34,7 +35,10 @@ def check($c; cond; $why): if cond then pass($c) else deny($c; $why) end;
         check("push protection"; $s.repo.security_and_analysis.secret_scanning_push_protection.status == "enabled"; "secrets can be pushed"),
         check("private vulnerability reporting"; $s.private_vulnerability_reporting == true; "reporters have no private channel"),
         check("codeql default setup"; $s.code_scanning_default_setup == "configured"; "code scanning is not configured"),
-        check("file LICENSE"; $s.files["LICENSE"] == true; "a public repo without a LICENSE is all rights reserved"),
+        ( ($s.license_status // (if $s.files["LICENSE"] == true then "present" else "absent" end)) as $lic
+          | if $lic == "present" then pass("license")
+            elif $lic == "absent" then deny("license"; "a public repo without a license is all rights reserved")
+            else unknown("license"; "the license endpoint could not be read (neither present nor absent)") end ),
         check("file .github/workflows/scorecard.yml"; $s.files[".github/workflows/scorecard.yml"] == true; "scorecard.yml is missing"),
         check("ruleset on default branch"; ($br | length) > 0; "no active ruleset targets \($db)"),
         check("ruleset: no force push"; $types | index("non_fast_forward"); "force pushes to \($db) are allowed"),
